@@ -47,7 +47,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.Blazor.Utils.Ids" Version="11.0.70" />
+        <PackageReference Include="Soenneker.Blazor.Utils.Ids" Version="11.0.71" />
         <PackageReference Include="Soenneker.Blazor.Utils.ModuleImport" Version="11.0.1954" />
 <PackageReference Include="Soenneker.Lepton.Suite" Version="11.0.157" />
     </ItemGroup>
@@ -55,6 +55,6 @@
         <PackageReference Include="Soenneker.Blazor.Extensions.IJSObjectReferences" Version="11.0.11" />
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="Soenneker.Gen.Web.Minifier" Version="11.0.101" PrivateAssets="all" />
+        <PackageReference Include="Soenneker.Gen.Web.Minifier" Version="11.0.103" PrivateAssets="all" />
     </ItemGroup>
 </Project>
