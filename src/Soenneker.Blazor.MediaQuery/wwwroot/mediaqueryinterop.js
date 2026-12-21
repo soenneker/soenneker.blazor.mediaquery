@@ -1,49 +1,47 @@
 const mediaQueryInterop = {
-    /** Map<string elementId, { listeners: Array<{ mql: MediaQueryList, handler: Function, query: string }> }> */
+    /** Map<string elementId, Array<{ mql: MediaQueryList, handler: Function, query: string }>> */
     listeners: new Map(),
 
     /** Map<string elementId, MutationObserver> */
     observers: new Map(),
 
     addMediaQueryListener(dotNetHelper, elementId, query) {
-        const mql = window.matchMedia(query);
+        let listeners = this.listeners.get(elementId);
+        if (listeners) {
+            for (const listener of listeners) {
+                if (listener.query === query) return;
+            }
+        }
 
+        const mql = window.matchMedia(query);
         const handler = (event) => {
             dotNetHelper.invokeMethodAsync('UpdateMatches', event.matches).catch(() => {});
         };
-
-        // init bucket
-        if (!this.listeners.has(elementId)) {
-            this.listeners.set(elementId, { listeners: [] });
-        } else {
-            // prevent duplicate same-query listener
-            const { listeners } = this.listeners.get(elementId);
-            if (listeners.some(l => l.query === query)) {
-                return; // already wired for this query
-            }
-        }
 
         mql.addEventListener?.('change', handler);
         // (Older Safari fallback)
         if (!mql.addEventListener && mql.addListener)
             mql.addListener(handler);
 
-        this.listeners.get(elementId).listeners.push({ mql, handler, query });
+        if (!listeners) {
+            listeners = [];
+            this.listeners.set(elementId, listeners);
+        }
+        listeners.push({ mql, handler, query });
 
         // push initial state
         dotNetHelper.invokeMethodAsync('UpdateMatches', mql.matches).catch(() => {});
     },
 
     removeMediaQueryListener(elementId) {
-        const entry = this.listeners.get(elementId);
-        if (!entry) return;
-
-        for (const { mql, handler } of entry.listeners) {
-            mql.removeEventListener?.('change', handler);
-            if (!mql.removeEventListener && mql.removeListener) mql.removeListener(handler);
+        const listeners = this.listeners.get(elementId);
+        if (listeners) {
+            for (const { mql, handler } of listeners) {
+                mql.removeEventListener?.('change', handler);
+                if (!mql.removeEventListener && mql.removeListener) mql.removeListener(handler);
+            }
+            this.listeners.delete(elementId);
         }
-
-        this.listeners.delete(elementId);
 
         // also stop and delete an observer if present
         const obs = this.observers.get(elementId);
@@ -64,15 +62,16 @@ const mediaQueryInterop = {
         if (!target || !target.parentNode) return; // nothing to observe yet
 
         const obs = new MutationObserver((mutations) => {
-            // If the target node disappears anywhere in the observed subtree, clean up.
-            const removed = mutations.some(m =>
-                Array.prototype.includes.call(m.removedNodes, target) ||
-                // also handle wholesale subtree replacements:
-                (target.isConnected === false)
-            );
-
-            if (removed) {
+            if (target.isConnected === false) {
                 this.removeMediaQueryListener(elementId);
+                return;
+            }
+
+            for (const mutation of mutations) {
+                if (Array.prototype.includes.call(mutation.removedNodes, target)) {
+                    this.removeMediaQueryListener(elementId);
+                    return;
+                }
             }
         });
 
